@@ -1,0 +1,2 @@
+# KoReaderStatsApp
+KoReader Stats
