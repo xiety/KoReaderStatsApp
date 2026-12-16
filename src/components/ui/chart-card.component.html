@@ -1,0 +1,27 @@
+<div class="chart-card" [class.compact]="compact()" [class.scrollable]="scrollable()">
+  <div class="chart-header" [class.wrap]="!compact()">
+    <div class="chart-title-row">
+      <h3 class="chart-title">{{ title() }}</h3>
+      @if (scope(); as scopeText) {
+      <app-scope-tag [label]="scopeText" />
+      }
+    </div>
+    @if (pills().length > 0) {
+    <div class="chart-summary-pills">
+      @for (pill of pills(); track $index) {
+      <span class="chart-stat-pill" [attr.title]="pill.title ?? null">
+        @if (pill.prefix) { {{ pill.prefix }} }
+        <strong>{{ pill.value }}</strong>
+        @if (pill.suffix) { {{ pill.suffix }} }
+      </span>
+      }
+    </div>
+    }
+  </div>
+
+  @if (empty()) {
+  <p class="empty-chart-msg">{{ emptyMessage() }}</p>
+  } @else {
+  <ng-content />
+  }
+</div>

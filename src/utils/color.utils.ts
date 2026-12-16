@@ -1,3 +1,7 @@
+import { color as d3Color } from 'd3';
+
+export const DEFAULT_COLOR = '#94a3b8';
+
 export function stringToColor(str: string): string {
   let h1 = 0xdeadbeef;
   let h2 = 0x41c6ce57;
@@ -15,12 +19,20 @@ export function stringToColor(str: string): string {
   const hash2 = h2 >>> 0;
 
   const h = hash1 % 360;
-
   const s = 65 + (hash2 % 26);
-
   const l = 35 + ((hash1 >>> 8) % 21);
 
   return `hsl(${h}, ${s}%, ${l}%)`;
 }
 
-export const DEFAULT_COLOR = '#94a3b8';
+export function withOpacity(colorValue: string, opacity: number): string {
+  const parsed = d3Color(colorValue);
+  if (!parsed) return colorValue;
+  parsed.opacity = opacity;
+  return parsed.toString();
+}
+
+export function ratioToHueColor(ratio: number): string {
+  const clamped = Math.max(0, Math.min(1, ratio));
+  return `hsl(${Math.floor(clamped * 120)}, 85%, 45%)`;
+}

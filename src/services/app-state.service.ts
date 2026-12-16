@@ -1,131 +1,131 @@
-import { Injectable, signal, computed } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { APP_TABS, AppTab, Book, DailyReadingStat } from '../models/domain';
 import { YearData } from './calendar-processor.service';
-import { AggregatedStats } from './stats-processor.service';
-import { DailyReadingStat, Book } from '../models/domain';
+import { AggregatedStats, StatsProcessorService } from './stats-processor.service';
+import { AllTimeYearDiagrams, RecapService, YearRecap } from './recap.service';
+import { filterStatsForYear } from '../utils/stats.utils';
 
 export interface ViewState {
   year: number;
   monthIndex: number;
 }
 
-export type AppTab = 'calendar' | 'stats' | 'books' | 'timeline' | 'heatmap';
+const MAX_HISTORY_SIZE = 50;
 
 @Injectable({
   providedIn: 'root'
 })
 export class AppStateService {
+  private readonly statsProcessor = inject(StatsProcessorService);
+  private readonly recapService = inject(RecapService);
+
   readonly rawStats = signal<DailyReadingStat[]>([]);
   readonly yearsData = signal<YearData[]>([]);
   readonly aggregatedStats = signal<AggregatedStats | null>(null);
 
   readonly activeTab = signal<AppTab>('calendar');
-  readonly showGlobalStats = signal<boolean>(false);
   readonly showUploadModal = signal<boolean>(false);
   readonly viewState = signal<ViewState | null>(null);
+  readonly selectedYear = signal<number | null>(null);
+  readonly isAllTime = signal<boolean>(false);
   readonly error = signal<string | null>(null);
 
   private historyStack: ViewState[] = [];
   readonly canGoBack = signal<boolean>(false);
+  readonly scrollToTopRequest = signal<number>(0);
 
   readonly hasData = computed(() => this.yearsData().length > 0);
+  readonly availableYears = computed<number[]>(() => this.yearsData().map(y => y.year));
+
+  readonly showYearFilter = computed(() => {
+    const active = this.activeTab();
+    return this.hasData() && (APP_TABS.find(tab => tab.id === active)?.usesYearFilter ?? true);
+  });
+
+  readonly scopeLabel = computed(() => {
+    if (this.isAllTime()) return 'All Time';
+    const year = this.selectedYear();
+    return year !== null ? String(year) : 'All Time';
+  });
+
+  readonly filteredRawStats = computed<DailyReadingStat[]>(() => {
+    const raw = this.rawStats();
+    const year = this.selectedYear();
+    if (!raw.length) return [];
+    if (this.isAllTime() || year === null) return raw;
+    return filterStatsForYear(raw, year);
+  });
+
+  readonly filteredAggregatedStats = computed<AggregatedStats | null>(() => {
+    const raw = this.rawStats();
+    if (!raw.length) return null;
+    if (this.isAllTime() || this.selectedYear() === null) {
+      return this.aggregatedStats();
+    }
+    return this.statsProcessor.process(this.filteredRawStats());
+  });
+
+  readonly yearRecap = computed<YearRecap | null>(() => {
+    const raw = this.rawStats();
+    if (!raw.length) return null;
+    return this.recapService.computeRecap(raw, this.selectedYear(), this.isAllTime());
+  });
+
+  readonly allTimeRecap = computed<YearRecap | null>(() => {
+    const raw = this.rawStats();
+    if (!raw.length) return null;
+    return this.recapService.computeRecap(raw, null, true);
+  });
+
+  readonly allTimeYearDiagrams = computed<AllTimeYearDiagrams | null>(() => {
+    const raw = this.rawStats();
+    if (!raw.length) return null;
+    return this.recapService.computeAllTimeYearDiagrams(raw);
+  });
 
   readonly currentYearData = computed(() => {
     const state = this.viewState();
     const years = this.yearsData();
     if (!state || !years.length) return null;
-    return years.find(y => y.year === state.year) || null;
+    return years.find(y => y.year === state.year) ?? null;
   });
 
   readonly currentMonthData = computed(() => {
     const yearData = this.currentYearData();
     const state = this.viewState();
     if (!yearData || !state) return null;
-    return yearData.months[state.monthIndex] || null;
+    return yearData.months[state.monthIndex] ?? null;
   });
 
   readonly currentMonthBooks = computed<Book[]>(() => {
     const state = this.viewState();
     const raw = this.rawStats();
     const globalStats = this.aggregatedStats();
-
     if (!state || !raw.length || !globalStats) return [];
 
-    const targetYear = state.year;
-    const targetMonthIndex = state.monthIndex;
+    const monthlyStats = raw.filter(
+      s => s.date.getFullYear() === state.year && s.date.getMonth() === state.monthIndex
+    );
+    if (!monthlyStats.length) return [];
 
-    const monthlyStats = raw.filter(s => {
-      return s.date.getFullYear() === targetYear && s.date.getMonth() === targetMonthIndex;
-    });
-
-    if (monthlyStats.length === 0) return [];
-
-    const bookMap = new Map<string, { seconds: number, pages: number, activeDays: Set<number>, book: Book; }>();
-
-    for (const s of monthlyStats) {
-      const title = s.book.title;
-      if (!bookMap.has(title)) {
-        bookMap.set(title, { seconds: 0, pages: 0, activeDays: new Set(), book: s.book });
-      }
-      const entry = bookMap.get(title)!;
-      entry.seconds += s.totalSeconds;
-      entry.pages += s.totalPages;
-      entry.activeDays.add(s.date.getTime());
-    }
-
-    const globalBooks = new Map(globalStats.books.map(b => [b.title, b]));
-
-    const results: Book[] = [];
-
-    bookMap.forEach((val, title) => {
-      const global = globalBooks.get(title);
-      const firstRead = global ? global.firstRead : new Date(targetYear, targetMonthIndex, 1);
-      const lastRead = global ? global.lastRead : new Date(targetYear, targetMonthIndex + 1, 0);
-      const spanDays = global ? global.spanDays : 1;
-
-      let speed = 0;
-      if (val.pages > 0) {
-        speed = (val.seconds / 60) / val.pages;
-      }
-
-      results.push({
-        id: val.book.id,
-        title: val.book.title,
-        color: val.book.color,
-        totalSeconds: val.seconds,
-        totalPages: val.pages,
-        firstRead: firstRead,
-        lastRead: lastRead,
-        activeDays: val.activeDays.size,
-        spanDays: spanDays,
-        speed: speed
-      });
-    });
-
-    return results.sort((a, b) => b.totalSeconds - a.totalSeconds);
+    return this.statsProcessor.buildMonthBooks(monthlyStats, globalStats.books, state.year, state.monthIndex);
   });
 
   readonly hasPrev = computed(() => {
     const years = this.yearsData();
     const state = this.viewState();
     if (!years.length || !state) return false;
-
-    const firstYear = years[0];
-    if (state.year === firstYear.year && state.monthIndex === 0) return false;
-    return true;
+    return !(state.year === years[0].year && state.monthIndex === 0);
   });
 
   readonly hasNext = computed(() => {
     const years = this.yearsData();
     const state = this.viewState();
     if (!years.length || !state) return false;
-
-    const lastYear = years[years.length - 1];
-    if (state.year === lastYear.year && state.monthIndex === 11) return false;
-    return true;
+    return !(state.year === years[years.length - 1].year && state.monthIndex === 11);
   });
 
-
-  setData(raw: DailyReadingStat[], years: YearData[], stats: AggregatedStats) {
+  setData(raw: DailyReadingStat[], years: YearData[], stats: AggregatedStats): void {
     this.rawStats.set(raw);
     this.yearsData.set(years);
     this.aggregatedStats.set(stats);
@@ -134,42 +134,56 @@ export class AppStateService {
     this.canGoBack.set(false);
 
     if (years.length > 0) {
-      this._jumpToEndInternal(false);
+      this.selectedYear.set(years[years.length - 1].year);
+      this.isAllTime.set(false);
+      this.jumpToEndInternal(false);
+    } else {
+      this.selectedYear.set(null);
+      this.viewState.set(null);
     }
   }
 
-  setTab(tab: AppTab) {
+  setTab(tab: AppTab): void {
     this.activeTab.set(tab);
   }
 
-  toggleGlobalStats(val: boolean) {
-    this.showGlobalStats.set(val);
+  setSelectedYear(year: number): boolean {
+    if (!this.availableYears().includes(year)) return false;
+    this.selectedYear.set(year);
+    this.isAllTime.set(false);
+    const currentView = this.viewState();
+    if (currentView && currentView.year !== year) {
+      this.updateView(year, currentView.monthIndex);
+    }
+    return true;
   }
 
-  setUploadModalVisibility(visible: boolean) {
+  stepSelectedYear(delta: number): void {
+    const targetYear = this.resolveAdjacentYear(this.selectedYear(), delta);
+    if (targetYear !== null) {
+      this.setSelectedYear(targetYear);
+    }
+  }
+
+  setAllTime(val: boolean): void {
+    this.isAllTime.set(val);
+    if (!val && this.selectedYear() === null) {
+      const years = this.availableYears();
+      if (years.length > 0) {
+        this.selectedYear.set(years[years.length - 1]);
+      }
+    }
+  }
+
+  setUploadModalVisibility(visible: boolean): void {
     this.showUploadModal.set(visible);
   }
 
-  setError(message: string | null) {
+  setError(message: string | null): void {
     this.error.set(message);
   }
 
-  private updateView(year: number, monthIndex: number) {
-    const current = this.viewState();
-    if (current && current.year === year && current.monthIndex === monthIndex) {
-      return;
-    }
-    if (current) {
-      this.historyStack.push({ year: current.year, monthIndex: current.monthIndex });
-      if (this.historyStack.length > 50) {
-        this.historyStack.shift();
-      }
-      this.canGoBack.set(true);
-    }
-    this.viewState.set({ year, monthIndex });
-  }
-
-  navigate(delta: number) {
+  navigate(delta: number): void {
     const state = this.viewState();
     const years = this.yearsData();
     if (!state || !years.length) return;
@@ -178,95 +192,117 @@ export class AppStateService {
     if (currentYearIndex === -1) return;
 
     const newMonthIndex = state.monthIndex + delta;
-
     if (newMonthIndex >= 0 && newMonthIndex <= 11) {
       this.updateView(state.year, newMonthIndex);
       return;
     }
 
-    if (delta > 0) {
-      const nextYearIndex = currentYearIndex + 1;
-      if (nextYearIndex < years.length) {
-        this.updateView(years[nextYearIndex].year, 0);
-      }
-    } else {
-      const prevYearIndex = currentYearIndex - 1;
-      if (prevYearIndex >= 0) {
-        this.updateView(years[prevYearIndex].year, 11);
-      }
+    const nextYearIndex = currentYearIndex + (delta > 0 ? 1 : -1);
+    if (nextYearIndex >= 0 && nextYearIndex < years.length) {
+      this.updateView(years[nextYearIndex].year, delta > 0 ? 0 : 11);
     }
   }
 
-  jumpToYear(year: number) {
-    this.updateView(year, 0);
+  jumpToYear(year: number): boolean {
+    if (!this.availableYears().includes(year)) return false;
+    this.updateView(year, this.viewState()?.monthIndex ?? 0);
+    return true;
   }
 
-  jumpToMonth(monthIndex: number) {
+  stepCalendarYear(delta: number): void {
+    const targetYear = this.resolveAdjacentYear(this.viewState()?.year ?? this.selectedYear(), delta);
+    if (targetYear !== null) {
+      this.jumpToYear(targetYear);
+    }
+  }
+
+  jumpToMonth(monthIndex: number): void {
     const state = this.viewState();
     if (state) {
       this.updateView(state.year, monthIndex);
     }
   }
 
-  jumpToStart() {
+  jumpToStart(): void {
     const years = this.yearsData();
     if (!years.length) return;
-
     const firstYear = years[0];
-    let targetMonthIndex = 0;
+    this.updateView(firstYear.year, this.findActiveMonthIndex(firstYear, false));
+  }
 
-    for (let i = 0; i < 12; i++) {
-      if (firstYear.months[i].totalMinutes > 0) {
-        targetMonthIndex = i;
-        break;
-      }
+  jumpToEnd(): void {
+    this.jumpToEndInternal(true);
+  }
+
+  navigateToDate(date: Date): void {
+    const year = date.getFullYear();
+    if (!this.availableYears().includes(year)) return;
+    this.updateView(year, date.getMonth());
+    this.activeTab.set('calendar');
+    this.scrollToTopRequest.update(n => n + 1);
+  }
+
+  openYearStats(year: number): void {
+    if (!this.setSelectedYear(year)) return;
+    this.activeTab.set('stats');
+    this.scrollToTopRequest.update(n => n + 1);
+  }
+
+  goBack(): void {
+    const prev = this.historyStack.pop();
+    if (!prev) return;
+    this.viewState.set(prev);
+    this.selectedYear.set(prev.year);
+    this.canGoBack.set(this.historyStack.length > 0);
+  }
+
+  private updateView(year: number, monthIndex: number): void {
+    const current = this.viewState();
+    if (current && current.year === year && current.monthIndex === monthIndex) {
+      return;
     }
-    this.updateView(firstYear.year, targetMonthIndex);
+    if (current) {
+      this.historyStack.push({ year: current.year, monthIndex: current.monthIndex });
+      if (this.historyStack.length > MAX_HISTORY_SIZE) {
+        this.historyStack.shift();
+      }
+      this.canGoBack.set(true);
+    }
+    this.viewState.set({ year, monthIndex });
+    this.selectedYear.set(year);
   }
 
-  jumpToEnd() {
-    this._jumpToEndInternal(true);
+  private resolveAdjacentYear(current: number | null, delta: number): number | null {
+    const years = this.availableYears();
+    if (!years.length) return null;
+    const idx = current !== null ? years.indexOf(current) : years.length - 1;
+    const nextIdx = Math.max(0, Math.min(years.length - 1, idx + delta));
+    return years[nextIdx];
   }
 
-  private _jumpToEndInternal(recordHistory: boolean) {
+  private findActiveMonthIndex(yearData: YearData, fromEnd: boolean): number {
+    if (fromEnd) {
+      for (let i = 11; i >= 0; i--) {
+        if (yearData.months[i].totalMinutes > 0) return i;
+      }
+      return 0;
+    }
+    for (let i = 0; i < 12; i++) {
+      if (yearData.months[i].totalMinutes > 0) return i;
+    }
+    return 0;
+  }
+
+  private jumpToEndInternal(recordHistory: boolean): void {
     const years = this.yearsData();
     if (!years.length) return;
     const lastYear = years[years.length - 1];
-
-    let targetMonthIndex = 0;
-    for (let i = 11; i >= 0; i--) {
-      if (lastYear.months[i].totalMinutes > 0) {
-        targetMonthIndex = i;
-        break;
-      }
-    }
+    const targetMonthIndex = this.findActiveMonthIndex(lastYear, true);
 
     if (recordHistory) {
       this.updateView(lastYear.year, targetMonthIndex);
     } else {
       this.viewState.set({ year: lastYear.year, monthIndex: targetMonthIndex });
-    }
-  }
-
-  navigateToDate(date: Date) {
-    const year = date.getFullYear();
-    const monthIndex = date.getMonth();
-    const hasYear = this.yearsData().some(y => y.year === year);
-
-    if (hasYear) {
-      this.updateView(year, monthIndex);
-      this.activeTab.set('calendar');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  }
-
-  goBack() {
-    if (this.historyStack.length === 0) return;
-
-    const prev = this.historyStack.pop();
-    if (prev) {
-      this.viewState.set(prev);
-      this.canGoBack.set(this.historyStack.length > 0);
     }
   }
 }

@@ -1,68 +1,16 @@
-import { Pipe, PipeTransform, inject } from '@angular/core';
-import { FormatService } from '../services/format.service';
+import { Pipe, PipeTransform } from '@angular/core';
+import { DateFormatPreset, ValueFormat, formatDate, formatValue } from '../utils/format.utils';
 
-@Pipe({
-  name: 'appDate',
-  standalone: true
-})
+@Pipe({ name: 'appDate' })
 export class AppDatePipe implements PipeTransform {
-  private s = inject(FormatService);
-  transform(value: Date | string | number): string {
-    return this.s.formatDate(value);
+  transform(value: Date | string | number, preset: DateFormatPreset = 'date'): string {
+    return formatDate(value, preset);
   }
 }
 
-@Pipe({
-  name: 'durationMin',
-  standalone: true
-})
-export class DurationMinPipe implements PipeTransform {
-  private s = inject(FormatService);
-  transform(value: number): string {
-    return this.s.formatMin(value);
-  }
-}
-
-@Pipe({
-  name: 'durationHour',
-  standalone: true
-})
-export class DurationHourPipe implements PipeTransform {
-  private s = inject(FormatService);
-  transform(value: number): string {
-    return this.s.formatHour(value);
-  }
-}
-
-@Pipe({
-  name: 'appPages',
-  standalone: true
-})
-export class AppPagesPipe implements PipeTransform {
-  private s = inject(FormatService);
-  transform(value: number): string {
-    return this.s.formatPages(value);
-  }
-}
-
-@Pipe({
-  name: 'appSpeed',
-  standalone: true
-})
-export class AppSpeedPipe implements PipeTransform {
-  private s = inject(FormatService);
-  transform(value: number): string {
-    return this.s.formatSpeed(value);
-  }
-}
-
-@Pipe({
-  name: 'appPercent',
-  standalone: true
-})
-export class AppPercentPipe implements PipeTransform {
-  private s = inject(FormatService);
-  transform(value: number): string {
-    return this.s.formatPercent(value);
+@Pipe({ name: 'appFormat' })
+export class AppFormatPipe implements PipeTransform {
+  transform(value: number, format: ValueFormat): string {
+    return formatValue(value, format);
   }
 }

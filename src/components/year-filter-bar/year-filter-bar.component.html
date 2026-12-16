@@ -1,0 +1,84 @@
+<div class="sub-header">
+  <div class="sub-header-left">
+    @if (isCalendarTab()) {
+    <button type="button" class="history-back-btn" (click)="onBack()" [disabled]="!state.canGoBack()" title="Go Back">
+      <app-icon name="arrow-left" [size]="16" />
+    </button>
+    }
+  </div>
+
+  <div class="sub-header-center">
+    @if (isCalendarTab()) {
+    <button type="button" class="nav-btn" (click)="onJumpStart()" [disabled]="!state.hasPrev()" title="Jump to Start">
+      <app-icon name="chevrons-left" [size]="16" />
+    </button>
+
+    <div class="month-stepper">
+      <button type="button" class="step-btn" (click)="onNavigateMonth(-1)" [disabled]="!state.hasPrev()"
+        title="Previous Month">
+        <app-icon name="chevron-left" [size]="14" />
+      </button>
+
+      @if (state.currentYearData(); as yearData) {
+      <select class="month-select" (change)="onMonthChange($event)">
+        @for (m of yearData.months; track m.name; let i = $index) {
+        <option [value]="i" [selected]="i === state.viewState()?.monthIndex">
+          {{ m.monthLabel }}
+        </option>
+        }
+      </select>
+      }
+
+      <button type="button" class="step-btn" (click)="onNavigateMonth(1)" [disabled]="!state.hasNext()"
+        title="Next Month">
+        <app-icon name="chevron-right" [size]="14" />
+      </button>
+    </div>
+    }
+
+    <div class="year-stepper" [class.muted]="isYearInputDisabled()">
+      <button type="button" class="step-btn" (click)="stepYear(-1)" [disabled]="!canPrevYear()"
+        title="Previous Year">
+        <app-icon name="chevron-left" [size]="14" />
+      </button>
+
+      <div class="year-input-wrapper">
+        <input type="text" inputmode="numeric" maxlength="4" class="year-input"
+          [class.invalid]="invalidMessage() !== null" [value]="inputText()" [disabled]="isYearInputDisabled()"
+          (input)="onYearInput($event)" (keydown)="onYearKeyDown($event)" (blur)="onYearBlur()"
+          [title]="yearRangeLabel() ? 'Enter year (' + yearRangeLabel() + ')' : 'Enter year'">
+        @if (invalidMessage(); as msg) {
+        <span class="input-error-tooltip">{{ msg }}</span>
+        }
+      </div>
+
+      <button type="button" class="step-btn" (click)="stepYear(1)" [disabled]="!canNextYear()"
+        title="Next Year">
+        <app-icon name="chevron-right" [size]="14" />
+      </button>
+    </div>
+
+    @if (isCalendarTab()) {
+    <button type="button" class="nav-btn" (click)="onJumpEnd()" [disabled]="!state.hasNext()" title="Jump to End">
+      <app-icon name="chevrons-right" [size]="16" />
+    </button>
+    } @else if (state.availableYears().length > 1) {
+    <div class="year-quick-pills">
+      @for (y of state.availableYears(); track y) {
+      <button type="button" class="year-pill-btn"
+        [class.active]="!state.isAllTime() && activeYear() === y"
+        (click)="onQuickSelectYear(y)">
+        {{ y }}
+      </button>
+      }
+    </div>
+    }
+  </div>
+
+  <div class="sub-header-right">
+    <label class="all-time-toggle" [class.checked]="state.isAllTime()">
+      <input type="checkbox" [checked]="state.isAllTime()" (change)="onToggleAllTime($event)">
+      <span>All Time</span>
+    </label>
+  </div>
+</div>

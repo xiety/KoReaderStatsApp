@@ -1,0 +1,57 @@
+<div class="view-container charts-page">
+  <header class="charts-header">
+    <div class="charts-heading">
+      <h2 class="charts-title">Charts</h2>
+      @if (recap(); as r) {
+      <p class="charts-meta">
+        <span>{{ r.yearsTracked }} {{ r.yearsTracked === 1 ? 'year' : 'years' }} tracked</span>
+        @if (r.firstDate && r.lastDate) {
+        <span aria-hidden="true">·</span>
+        <span>{{ r.firstDate | appDate }} – {{ r.lastDate | appDate }}</span>
+        }
+        <span aria-hidden="true">·</span>
+        <span>Click any bar to open that year in Stats</span>
+      </p>
+      } @else {
+      <p class="charts-meta">Year-by-year reading comparisons across all tracked data</p>
+      }
+    </div>
+
+    @if (totalChartCount() > 0) {
+    <div class="filter-group" role="group" aria-label="Filter chart category">
+      @for (filter of filters; track filter.id) {
+      <button type="button" class="filter-btn" [class.active]="activeFilter() === filter.id"
+        [attr.aria-pressed]="activeFilter() === filter.id" (click)="setFilter(filter.id)">
+        {{ filter.label }}
+      </button>
+      }
+    </div>
+    }
+  </header>
+
+  @if (visibleGroups().length > 0) {
+  @for (group of visibleGroups(); track group.id) {
+  <section class="chart-section" [attr.aria-labelledby]="'chart-group-' + group.id">
+    <div class="section-heading">
+      <h3 [id]="'chart-group-' + group.id" class="section-title">{{ group.title }}</h3>
+      <p class="section-description">{{ group.description }}</p>
+    </div>
+
+    <div class="charts-grid">
+      @for (chart of group.charts; track chart.id) {
+      <app-chart-card [title]="chart.title" [pills]="chart.pills" [compact]="true">
+        <app-bar-chart [data]="chart.data" [color]="chart.color" [showTotalLabel]="true"
+          [valueFormat]="chart.valueFormat" [tooltipLabel]="chart.tooltipLabel"
+          (barClick)="onYearBarClick($event)" />
+      </app-chart-card>
+      }
+    </div>
+  </section>
+  }
+  } @else {
+  <div class="empty-state">
+    <p class="empty-title">No yearly chart data available</p>
+    <p class="empty-subtitle">Load a reading database with at least one recorded reading session to compare years.</p>
+  </div>
+  }
+</div>

@@ -1,24 +1,9 @@
-import { Injectable, inject } from '@angular/core';
-import { DailyReadingStat, Book } from '../models/domain';
-import { FormatService } from './format.service';
-
-export interface ChartSegment {
-  label: string;
-  value: number;
-  color: string;
-  pages?: number;
-  bookId: number;
-}
-
-export interface ChartDataPoint {
-  label: string;
-  value: number;
-  date?: Date;
-  color?: string;
-  secondaryValue?: number;
-  pages?: number;
-  segments?: ChartSegment[];
-}
+import { Injectable } from '@angular/core';
+import { Book, ChartDataPoint, ChartSegment, DailyReadingStat } from '../models/domain';
+import { getOrCreate, incrementMap } from '../utils/collection.utils';
+import { SECONDS_PER_HOUR, WEEKDAYS_LONG, diffCalendarDays, toDateKey, toMonthKey } from '../utils/date.utils';
+import { formatDate } from '../utils/format.utils';
+import { MIN_MONTH_CHART_SECONDS, computeReadingSpeed } from '../utils/stats.utils';
 
 export interface AggregatedStats {
   byYear: ChartDataPoint[];
@@ -27,6 +12,7 @@ export interface AggregatedStats {
   dailyHistory: ChartDataPoint[];
   books: Book[];
   totalSeconds: number;
+  totalPages: number;
   totalBooks: number;
 }
 
@@ -36,174 +22,275 @@ interface AggregateBookEntry {
   book: Book;
 }
 
+interface BookTotalEntry {
+  sec: number;
+  pg: number;
+  start: Date;
+  end: Date;
+  book: Book;
+}
+
+interface DailyTotalEntry {
+  date: Date;
+  dur: number;
+  pages: number;
+}
+
+interface AggregationBuckets {
+  yearMap: Map<number, number>;
+  monthMap: Map<string, number>;
+  weekdayMap: Map<number, number>;
+  dailyMap: Map<string, DailyTotalEntry>;
+  yearBookMap: Map<number, Map<number, AggregateBookEntry>>;
+  monthBookMap: Map<string, Map<number, AggregateBookEntry>>;
+  bookActiveDates: Map<number, Set<string>>;
+  bookTotals: Map<number, BookTotalEntry>;
+  totalPages: number;
+}
+
 @Injectable({
   providedIn: 'root'
 })
 export class StatsProcessorService {
-  private formatService = inject(FormatService);
-
   process(stats: DailyReadingStat[]): AggregatedStats {
-    const yearMap = new Map<number, number>();
-    const monthMap = new Map<string, number>();
-    const weekdayMap = new Map<number, number>();
-    const dailyMap = new Map<number, { dur: number, pages: number; }>();
+    const buckets = this.collectBuckets(stats);
+    const books = this.buildFinalBooks(buckets.bookTotals, buckets.bookActiveDates);
+    const { historyPoints, totalSeconds } = this.buildDailyHistory(buckets.dailyMap);
 
-    const yearBookMap = new Map<number, Map<number, AggregateBookEntry>>();
-    const monthBookMap = new Map<string, Map<number, AggregateBookEntry>>();
+    return {
+      byYear: this.buildYearPoints(buckets.yearMap, buckets.yearBookMap),
+      byMonth: this.buildMonthPoints(buckets.monthMap, buckets.monthBookMap),
+      byWeekday: this.buildWeekdayPoints(buckets.weekdayMap),
+      dailyHistory: historyPoints,
+      books,
+      totalSeconds,
+      totalPages: buckets.totalPages,
+      totalBooks: books.length
+    };
+  }
 
-    const bookActiveDates = new Map<number, Set<string>>();
+  buildMonthBooks(
+    monthlyStats: DailyReadingStat[],
+    allBooks: Book[],
+    targetYear: number,
+    targetMonthIndex: number
+  ): Book[] {
+    const bookMap = new Map<string, { seconds: number; pages: number; activeDays: Set<string>; book: Book }>();
 
-    const bookTotals = new Map<number, {
-      sec: number,
-      pg: number,
-      start: Date,
-      end: Date,
-      book: Book;
-    }>();
+    for (const s of monthlyStats) {
+      const entry = getOrCreate(bookMap, s.book.title, () => ({
+        seconds: 0,
+        pages: 0,
+        activeDays: new Set<string>(),
+        book: s.book
+      }));
+      entry.seconds += s.totalSeconds;
+      entry.pages += s.totalPages;
+      entry.activeDays.add(toDateKey(s.date));
+    }
+
+    const globalBooks = new Map(allBooks.map(b => [b.title, b]));
+    const fallbackStart = new Date(targetYear, targetMonthIndex, 1);
+    const fallbackEnd = new Date(targetYear, targetMonthIndex + 1, 0);
+    const results: Book[] = [];
+
+    bookMap.forEach((val, title) => {
+      const global = globalBooks.get(title);
+      results.push({
+        id: val.book.id,
+        title: val.book.title,
+        color: val.book.color,
+        totalSeconds: val.seconds,
+        totalPages: val.pages,
+        firstRead: global ? global.firstRead : fallbackStart,
+        lastRead: global ? global.lastRead : fallbackEnd,
+        activeDays: val.activeDays.size,
+        spanDays: global ? global.spanDays : 1,
+        speed: computeReadingSpeed(val.seconds, val.pages)
+      });
+    });
+
+    return results.sort((a, b) => b.totalSeconds - a.totalSeconds);
+  }
+
+  private collectBuckets(stats: DailyReadingStat[]): AggregationBuckets {
+    const buckets: AggregationBuckets = {
+      yearMap: new Map(),
+      monthMap: new Map(),
+      weekdayMap: new Map(),
+      dailyMap: new Map(),
+      yearBookMap: new Map(),
+      monthBookMap: new Map(),
+      bookActiveDates: new Map(),
+      bookTotals: new Map(),
+      totalPages: 0
+    };
 
     const sortedStats = [...stats].sort((a, b) => a.date.getTime() - b.date.getTime());
-    let cumulativeSeconds = 0;
 
     for (const stat of sortedStats) {
       const year = stat.date.getFullYear();
-      const monthKey = `${year}-${String(stat.date.getMonth() + 1).padStart(2, '0')}`;
+      const monthKey = toMonthKey(stat.date);
+      const dayKey = toDateKey(stat.date);
       const dayOfWeek = stat.date.getDay();
-      const time = stat.date.getTime();
 
-      this.updateMap(yearMap, year, stat.totalSeconds);
-      this.updateMap(monthMap, monthKey, stat.totalSeconds);
-      this.updateMap(weekdayMap, dayOfWeek, stat.totalSeconds);
+      incrementMap(buckets.yearMap, year, stat.totalSeconds);
+      incrementMap(buckets.monthMap, monthKey, stat.totalSeconds);
+      incrementMap(buckets.weekdayMap, dayOfWeek, stat.totalSeconds);
 
-      const daily = dailyMap.get(time) || { dur: 0, pages: 0 };
+      const daily = getOrCreate(buckets.dailyMap, dayKey, () => ({
+        date: stat.date,
+        dur: 0,
+        pages: 0
+      }));
       daily.dur += stat.totalSeconds;
       daily.pages += stat.totalPages;
-      dailyMap.set(time, daily);
 
-      this.updateNestedBookMap(yearBookMap, year, stat);
-      this.updateNestedBookMap(monthBookMap, monthKey, stat);
+      buckets.totalPages += stat.totalPages;
 
-      const bid = stat.book.id;
-      if (!bookTotals.has(bid)) {
-        bookTotals.set(bid, {
-          sec: 0,
-          pg: 0,
-          start: stat.firstStart,
-          end: stat.lastEnd,
-          book: stat.book
-        });
-        bookActiveDates.set(bid, new Set());
-      }
-
-      const bt = bookTotals.get(bid)!;
-      bt.sec += stat.totalSeconds;
-      bt.pg += stat.totalPages;
-      if (stat.firstStart < bt.start) bt.start = stat.firstStart;
-      if (stat.lastEnd > bt.end) bt.end = stat.lastEnd;
-
-      bookActiveDates.get(bid)!.add(stat.date.toISOString().split('T')[0]);
+      this.addToNestedBookMap(buckets.yearBookMap, year, stat);
+      this.addToNestedBookMap(buckets.monthBookMap, monthKey, stat);
+      this.accumulateBookTotals(buckets.bookTotals, buckets.bookActiveDates, stat, dayKey);
     }
 
-    const finalBooks: Book[] = [];
+    return buckets;
+  }
+
+  private accumulateBookTotals(
+    bookTotals: Map<number, BookTotalEntry>,
+    bookActiveDates: Map<number, Set<string>>,
+    stat: DailyReadingStat,
+    dayKey: string
+  ): void {
+    const bookId = stat.book.id;
+    const entry = getOrCreate(bookTotals, bookId, () => ({
+      sec: 0,
+      pg: 0,
+      start: stat.firstStart,
+      end: stat.lastEnd,
+      book: stat.book
+    }));
+
+    entry.sec += stat.totalSeconds;
+    entry.pg += stat.totalPages;
+    if (stat.firstStart < entry.start) entry.start = stat.firstStart;
+    if (stat.lastEnd > entry.end) entry.end = stat.lastEnd;
+
+    getOrCreate(bookActiveDates, bookId, () => new Set()).add(dayKey);
+  }
+
+  private buildFinalBooks(
+    bookTotals: Map<number, BookTotalEntry>,
+    bookActiveDates: Map<number, Set<string>>
+  ): Book[] {
+    const books: Book[] = [];
+
     bookTotals.forEach((val, id) => {
-      const b = val.book;
-      b.totalSeconds = val.sec;
-      b.totalPages = val.pg;
-      b.firstRead = val.start;
-      b.lastRead = val.end;
-      b.activeDays = bookActiveDates.get(id)?.size || 0;
-
-      const diffTime = Math.abs(b.lastRead.getTime() - b.firstRead.getTime());
-      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-      b.spanDays = diffDays < 1 ? 1 : diffDays;
-      b.speed = b.totalPages > 0 ? (b.totalSeconds / 60) / b.totalPages : 0;
-
-      finalBooks.push(b);
+      const spanDays = Math.max(1, Math.abs(diffCalendarDays(val.start, val.end)));
+      books.push({
+        id: val.book.id,
+        title: val.book.title,
+        color: val.book.color,
+        totalSeconds: val.sec,
+        totalPages: val.pg,
+        firstRead: val.start,
+        lastRead: val.end,
+        activeDays: bookActiveDates.get(id)?.size ?? 0,
+        spanDays,
+        speed: computeReadingSpeed(val.sec, val.pg)
+      });
     });
 
-    finalBooks.sort((a, b) => b.totalSeconds - a.totalSeconds);
+    return books.sort((a, b) => b.totalSeconds - a.totalSeconds);
+  }
 
+  private buildDailyHistory(dailyMap: Map<string, DailyTotalEntry>): {
+    historyPoints: ChartDataPoint[];
+    totalSeconds: number;
+  } {
+    const entries = Array.from(dailyMap.entries())
+      .sort(([keyA], [keyB]) => keyA.localeCompare(keyB));
     const historyPoints: ChartDataPoint[] = [];
-    const uniqueDates = Array.from(dailyMap.keys()).sort((a, b) => a - b);
+    let cumulativeSeconds = 0;
 
-    for (const time of uniqueDates) {
-      const data = dailyMap.get(time)!;
+    for (const [, data] of entries) {
       cumulativeSeconds += data.dur;
       historyPoints.push({
-        label: this.formatService.formatDate(time),
-        value: cumulativeSeconds / 3600,
-        secondaryValue: data.dur / 3600,
+        label: formatDate(data.date),
+        value: cumulativeSeconds / SECONDS_PER_HOUR,
+        secondaryValue: data.dur / SECONDS_PER_HOUR,
         pages: data.pages,
-        date: new Date(time)
+        date: data.date
       });
     }
 
-    const byYear = Array.from(yearMap.entries())
-      .map(([y, dur]) => ({
-        label: y.toString(),
-        value: dur / 3600,
-        date: new Date(y, 0, 1),
-        segments: this.buildSegments(yearBookMap.get(y)!)
-      }))
-      .sort((a, b) => a.label.localeCompare(b.label));
+    return { historyPoints, totalSeconds: cumulativeSeconds };
+  }
 
-    const byMonth = Array.from(monthMap.entries())
-      .filter(([, dur]) => dur >= 180)
+  private buildYearPoints(
+    yearMap: Map<number, number>,
+    yearBookMap: Map<number, Map<number, AggregateBookEntry>>
+  ): ChartDataPoint[] {
+    return Array.from(yearMap.entries())
+      .sort(([a], [b]) => a - b)
+      .map(([y, dur]) => ({
+        label: String(y),
+        value: dur / SECONDS_PER_HOUR,
+        date: new Date(y, 0, 1),
+        segments: this.buildSegments(yearBookMap.get(y))
+      }));
+  }
+
+  private buildMonthPoints(
+    monthMap: Map<string, number>,
+    monthBookMap: Map<string, Map<number, AggregateBookEntry>>
+  ): ChartDataPoint[] {
+    return Array.from(monthMap.entries())
+      .filter(([, dur]) => dur >= MIN_MONTH_CHART_SECONDS)
+      .sort(([keyA], [keyB]) => keyA.localeCompare(keyB))
       .map(([m, dur]) => {
         const [y, mon] = m.split('-').map(Number);
         const date = new Date(y, mon - 1, 1);
         return {
-          label: this.formatService.formatMonth(date),
-          value: dur / 3600,
-          date: date,
-          segments: this.buildSegments(monthBookMap.get(m)!)
+          label: formatDate(date, 'month'),
+          value: dur / SECONDS_PER_HOUR,
+          date,
+          segments: this.buildSegments(monthBookMap.get(m))
         };
-      })
-      .sort((a, b) => a.date!.getTime() - b.date!.getTime());
+      });
+  }
 
-    const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-    const byWeekday = [1, 2, 3, 4, 5, 6, 0].map(dayIndex => ({
-      label: weekdays[dayIndex],
-      value: (weekdayMap.get(dayIndex) || 0) / 3600
+  private buildWeekdayPoints(weekdayMap: Map<number, number>): ChartDataPoint[] {
+    return [1, 2, 3, 4, 5, 6, 0].map(dayIndex => ({
+      label: WEEKDAYS_LONG[dayIndex],
+      value: (weekdayMap.get(dayIndex) ?? 0) / SECONDS_PER_HOUR
     }));
-
-    return {
-      byYear,
-      byMonth,
-      byWeekday,
-      dailyHistory: historyPoints,
-      books: finalBooks,
-      totalSeconds: cumulativeSeconds,
-      totalBooks: finalBooks.length
-    };
   }
 
-
-  private updateMap<K>(map: Map<K, number>, key: K, val: number) {
-    map.set(key, (map.get(key) || 0) + val);
-  }
-
-  private updateNestedBookMap<K>(
+  private addToNestedBookMap<K>(
     map: Map<K, Map<number, AggregateBookEntry>>,
     key: K,
     stat: DailyReadingStat
-  ) {
-    if (!map.has(key)) map.set(key, new Map());
-    const inner = map.get(key)!;
-
-    const entry = inner.get(stat.book.id) || { dur: 0, pages: 0, book: stat.book };
+  ): void {
+    const inner = getOrCreate(map, key, () => new Map());
+    const entry = getOrCreate(inner, stat.book.id, () => ({
+      dur: 0,
+      pages: 0,
+      book: stat.book
+    }));
     entry.dur += stat.totalSeconds;
     entry.pages += stat.totalPages;
-    inner.set(stat.book.id, entry);
   }
 
-  private buildSegments(map: Map<number, AggregateBookEntry>): ChartSegment[] {
+  private buildSegments(map?: Map<number, AggregateBookEntry>): ChartSegment[] {
+    if (!map) return [];
     const segs: ChartSegment[] = [];
-    map.forEach((val) => {
+    map.forEach(val => {
       if (val.dur > 0) {
         segs.push({
           bookId: val.book.id,
           label: val.book.title,
-          value: val.dur / 3600,
+          value: val.dur / SECONDS_PER_HOUR,
           pages: val.pages,
           color: val.book.color
         });

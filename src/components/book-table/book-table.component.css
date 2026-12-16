@@ -2,12 +2,12 @@
   display: block;
   width: 100%;
   background: white;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 
 .table-controls {
   padding: 8px 12px;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--color-slate-100);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -25,26 +25,24 @@
   left: 10px;
   top: 50%;
   transform: translateY(-50%);
-  width: 16px;
-  height: 16px;
-  color: #94a3b8;
+  color: var(--color-slate-400);
   pointer-events: none;
 }
 
 .search-input {
   width: 100%;
   padding: 8px 32px 8px 34px;
-  border: 1px solid #e2e8f0;
-  border-radius: 6px;
+  border: 1px solid var(--color-slate-200);
+  border-radius: var(--radius-md);
   font-size: 13px;
-  color: #334155;
+  color: var(--color-slate-700);
   transition: all 0.2s;
-  background: #f8fafc;
+  background: var(--color-slate-50);
 }
 
 .search-input:focus {
   outline: none;
-  border-color: #3b82f6;
+  border-color: var(--color-blue-500);
   background: white;
   box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
 }
@@ -58,7 +56,7 @@
   border: none;
   padding: 4px;
   cursor: pointer;
-  color: #cbd5e1;
+  color: var(--color-slate-300);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -66,20 +64,15 @@
 }
 
 .clear-btn:hover {
-  color: #64748b;
-  background-color: #f1f5f9;
-}
-
-.clear-btn svg {
-  width: 14px;
-  height: 14px;
+  color: var(--color-slate-500);
+  background-color: var(--color-slate-100);
 }
 
 .count-badge {
   font-size: 12px;
-  color: #64748b;
+  color: var(--color-slate-500);
   font-weight: 500;
-  background: #f1f5f9;
+  background: var(--color-slate-100);
   padding: 4px 8px;
   border-radius: 12px;
   white-space: nowrap;
@@ -98,35 +91,44 @@
 
 .book-table th {
   text-align: left;
-  color: #64748b;
-  font-weight: 600;
-  padding: 12px 12px;
-  border-bottom: 1px solid #e2e8f0;
-
+  border-bottom: 1px solid var(--color-slate-200);
   position: sticky;
-  top: 48px;
+  top: 92px;
   background: white;
   z-index: 10;
-
+  padding: 0;
   white-space: nowrap;
   user-select: none;
+}
+
+.sort-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 12px;
+  background: transparent;
+  border: none;
+  font-family: inherit;
   font-size: 12px;
+  font-weight: 600;
   text-transform: uppercase;
-}
-
-.book-table th.sortable {
+  color: var(--color-slate-500);
   cursor: pointer;
-  transition: background-color 0.2s;
+  transition: background-color 0.2s, color 0.2s;
 }
 
-.book-table th.sortable:hover {
-  background-color: #f8fafc;
-  color: #334155;
+.sort-btn.align-right {
+  justify-content: flex-end;
+}
+
+.sort-btn:hover {
+  background-color: var(--color-slate-50);
+  color: var(--color-slate-700);
 }
 
 .sort-icon {
   display: inline-block;
-  margin-left: 4px;
   opacity: 0;
   width: 10px;
   transition: opacity 0.2s;
@@ -134,22 +136,22 @@
 
 .sort-icon.active {
   opacity: 1;
-  color: #3b82f6;
+  color: var(--color-blue-500);
 }
 
 .book-table td {
   padding: 10px 12px;
-  border-bottom: 1px solid #f1f5f9;
-  color: #334155;
+  border-bottom: 1px solid var(--color-slate-100);
+  color: var(--color-slate-700);
   vertical-align: middle;
 }
 
 .book-table tbody tr:nth-child(even) {
-  background-color: #f8fafc;
+  background-color: var(--color-slate-50);
 }
 
 .book-table tr:hover td {
-  background-color: #f1f5f9;
+  background-color: var(--color-slate-100);
 }
 
 .col-title {
@@ -170,7 +172,7 @@
   gap: 8px;
   font-weight: 500;
   line-height: 1.4;
-  color: #1e293b;
+  color: var(--color-slate-800);
 }
 
 .title-text {
@@ -179,29 +181,24 @@
   white-space: nowrap;
 }
 
-.book-dot {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
-  flex-shrink: 0;
-}
-
 .date-cell {
   white-space: nowrap;
-  color: #64748b;
+  color: var(--color-slate-500);
   font-size: 12px;
 }
 
 .clickable-date {
-  color: #3b82f6;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font: inherit;
+  color: var(--color-blue-500);
   cursor: pointer;
-  text-decoration: none;
-  transition: all 0.2s;
+  transition: color 0.2s;
 }
 
 .clickable-date:hover {
-  color: #1d4ed8;
+  color: var(--color-blue-700);
   text-decoration: underline;
 }
 
@@ -209,12 +206,12 @@
   font-feature-settings: "tnum";
   font-variant-numeric: tabular-nums;
   font-weight: 600;
-  color: #475569;
+  color: var(--color-slate-600);
 }
 
 .numeric-cell .unit {
   font-size: 10px;
-  color: #94a3b8;
+  color: var(--color-slate-400);
   font-weight: normal;
 }
 
@@ -237,13 +234,12 @@
 .hours-gauge {
   width: 60px;
   height: 4px;
-  background-color: transparent;
 }
 
 .empty-state {
   text-align: center;
   padding: 40px !important;
-  color: #94a3b8;
+  color: var(--color-slate-400);
   font-style: italic;
 }
 
@@ -259,5 +255,9 @@
 
   .count-badge {
     align-self: flex-end;
+  }
+
+  .book-table th {
+    position: static;
   }
 }

@@ -1,8 +1,5 @@
 :host {
   display: block;
-  position: sticky;
-  top: 0;
-  z-index: 100;
 }
 
 .app-header {
@@ -10,7 +7,6 @@
   border-bottom: 1px solid #e2e8f0;
   padding: 0 16px;
   position: relative;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
   height: 48px;
   display: flex;
   align-items: center;
@@ -67,6 +63,8 @@
   padding: 2px;
   border-radius: 6px;
   gap: 2px;
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .tab-btn {
@@ -79,6 +77,8 @@
   cursor: pointer;
   border-radius: 4px;
   transition: all 0.2s;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .tab-btn:hover {
@@ -119,11 +119,6 @@
   background-color: #f0f9ff;
 }
 
-.btn-reset svg {
-  width: 16px;
-  height: 16px;
-}
-
 @media (max-width: 768px) {
   .app-header {
     height: auto;
@@ -134,12 +129,14 @@
 
   .header-content {
     flex-wrap: wrap;
+    gap: 8px;
   }
 
   .left-section {
     width: 100%;
     justify-content: space-between;
-    margin-bottom: 8px;
+    flex-wrap: wrap;
+    gap: 8px;
   }
 
   .logo-area {
@@ -147,6 +144,7 @@
   }
 
   .header-controls {
-    margin-left: auto;
+    width: 100%;
+    justify-content: space-between;
   }
 }

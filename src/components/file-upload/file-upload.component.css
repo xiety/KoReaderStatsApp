@@ -41,11 +41,6 @@
   color: #ef4444;
 }
 
-.btn-close svg {
-  width: 24px;
-  height: 24px;
-}
-
 .icon-circle {
   width: 80px;
   height: 80px;
@@ -56,11 +51,6 @@
   align-items: center;
   justify-content: center;
   margin: 0 auto 24px auto;
-}
-
-.icon-circle svg {
-  width: 40px;
-  height: 40px;
 }
 
 .upload-title {
@@ -115,9 +105,13 @@
   background: #eff6ff;
 }
 
+.drop-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
 .drop-icon {
-  width: 32px;
-  height: 32px;
   color: #94a3b8;
   margin-bottom: 8px;
 }
@@ -179,9 +173,7 @@
   color: #1e293b;
 }
 
-.btn-example svg {
-  width: 20px;
-  height: 20px;
+.example-icon {
   color: #64748b;
 }
 
@@ -199,8 +191,3 @@
   gap: 12px;
 }
 
-.error-msg svg {
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-}

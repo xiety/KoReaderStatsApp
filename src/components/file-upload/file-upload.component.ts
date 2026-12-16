@@ -1,31 +1,32 @@
-import { Component, input, output, ChangeDetectionStrategy } from '@angular/core';
+import { Component, input, output } from '@angular/core';
+import { IconComponent } from '../ui/icon.component';
 
 @Component({
   selector: 'app-file-upload',
+  imports: [IconComponent],
   templateUrl: './file-upload.component.html',
-  styleUrls: ['./file-upload.component.css'],
-  changeDetection: ChangeDetectionStrategy.OnPush
+  styleUrl: './file-upload.component.css'
 })
 export class FileUploadComponent {
-  error = input<string | null>(null);
-  canCancel = input<boolean>(false);
+  readonly error = input<string | null>(null);
+  readonly canCancel = input<boolean>(false);
 
-  fileSelected = output<File>();
-  loadExample = output<void>();
-  cancel = output<void>();
+  readonly fileSelected = output<File>();
+  readonly loadExample = output<void>();
+  readonly cancel = output<void>();
 
-  onFileChange(event: Event) {
-    const input = event.target as HTMLInputElement;
-    if (input.files && input.files.length > 0) {
-      this.fileSelected.emit(input.files[0]);
+  protected onFileChange(event: Event): void {
+    const inputEl = event.target as HTMLInputElement;
+    if (inputEl.files?.length) {
+      this.fileSelected.emit(inputEl.files[0]);
     }
   }
 
-  onExampleClick() {
+  protected onExampleClick(): void {
     this.loadExample.emit();
   }
 
-  onCancel() {
+  protected onCancel(): void {
     this.cancel.emit();
   }
 }

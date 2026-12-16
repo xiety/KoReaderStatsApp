@@ -1,44 +1,29 @@
-import { Component, input, computed, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
+import { ratioToHueColor } from '../../utils/color.utils';
 
 @Component({
   selector: 'app-gauge-bar',
-  templateUrl: './gauge-bar.component.html',
-  styleUrls: ['./gauge-bar.component.css'],
-  changeDetection: ChangeDetectionStrategy.OnPush
+  styleUrl: './gauge-bar.component.css',
+  template: `
+    <div class="gauge-root" [title]="tooltip()">
+      <div class="track">
+        <div class="bar" [style.width.%]="activePercent()" [style.background-color]="activeColor()"></div>
+      </div>
+    </div>
+  `
 })
 export class GaugeBarComponent {
-  localRel = input<number>(0);
-  globalRel = input<number>(0);
+  readonly localRel = input<number>(0);
+  readonly globalRel = input<number>(0);
+  readonly localLabel = input<string>('Local');
+  readonly globalLabel = input<string>('Global');
+  readonly showGlobal = input<boolean>(false);
 
-  localLabel = input<string>('Local');
-  globalLabel = input<string>('Global');
-
-  showGlobal = input<boolean>(false);
-
-  localPercent = computed(() => Math.min(100, Math.max(0, this.localRel() * 100)));
-  globalPercent = computed(() => Math.min(100, Math.max(0, this.globalRel() * 100)));
-
-  activePercent = computed(() => {
-    const val = this.showGlobal() ? this.globalPercent() : this.localPercent();
-    return val;
-  });
-
-  activeColor = computed(() => {
-    const val = this.showGlobal() ? this.globalRel() : this.localRel();
-    return this.getColor(val);
-  });
-
-  tooltip = computed(() => {
-    const l = Math.round(this.localPercent());
-    const g = Math.round(this.globalPercent());
-    return `${this.localLabel()}: ${l}%\n${this.globalLabel()}: ${g}%`;
-  });
-
-  private getColor(ratio: number): string {
-
-    const r = Math.max(0, Math.min(1, ratio));
-
-    const hue = Math.floor(r * 120);
-    return `hsl(${hue}, 85%, 45%)`;
-  }
+  protected readonly localPercent = computed(() => Math.min(100, Math.max(0, this.localRel() * 100)));
+  protected readonly globalPercent = computed(() => Math.min(100, Math.max(0, this.globalRel() * 100)));
+  protected readonly activePercent = computed(() => (this.showGlobal() ? this.globalPercent() : this.localPercent()));
+  protected readonly activeColor = computed(() => ratioToHueColor(this.showGlobal() ? this.globalRel() : this.localRel()));
+  protected readonly tooltip = computed(
+    () => `${this.localLabel()}: ${Math.round(this.localPercent())}%\n${this.globalLabel()}: ${Math.round(this.globalPercent())}%`
+  );
 }

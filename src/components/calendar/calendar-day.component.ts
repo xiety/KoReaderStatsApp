@@ -1,51 +1,48 @@
-import { Component, input, computed, inject, ChangeDetectionStrategy } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { CalendarCell, BookStat } from '../../services/calendar-processor.service';
+import { Component, computed, inject, input } from '@angular/core';
+import { BookStat, CalendarCell } from '../../services/calendar-processor.service';
 import { GaugeBarComponent } from '../gauge-bar/gauge-bar.component';
 import { AppStateService } from '../../services/app-state.service';
 import { ChartTooltipService } from '../../services/chart-tooltip.service';
-import { FormatService } from '../../services/format.service';
-import { DurationMinPipe, DurationHourPipe } from '../../pipes/app-format.pipes';
+import { AppFormatPipe } from '../../pipes/app-format.pipes';
+import { formatDate } from '../../utils/format.utils';
 
 @Component({
   selector: 'app-calendar-day',
-  imports: [CommonModule, GaugeBarComponent, DurationMinPipe, DurationHourPipe],
+  imports: [GaugeBarComponent, AppFormatPipe],
   templateUrl: './calendar-day.component.html',
-  styleUrls: ['./calendar-day.component.css'],
-  changeDetection: ChangeDetectionStrategy.OnPush
+  styleUrl: './calendar-day.component.css'
 })
 export class CalendarDayComponent {
-  cell = input.required<CalendarCell>();
-  state = inject(AppStateService);
-  tooltipService = inject(ChartTooltipService);
-  formatService = inject(FormatService);
+  readonly cell = input.required<CalendarCell>();
+  protected readonly state = inject(AppStateService);
+  private readonly tooltipService = inject(ChartTooltipService);
 
-  hasBooks = computed(() => {
+  protected readonly hasBooks = computed(() => (this.cell().books?.length ?? 0) > 0);
+
+  protected readonly shouldShowMinutes = computed(() => {
     const c = this.cell();
-    return c.books && c.books.length > 0;
+    return c.totalMinutes !== undefined && (c.totalMinutes > 0 || this.hasBooks());
   });
 
-  shouldShowMinutes = computed(() => {
+  protected readonly weekMinutes = computed(() => {
     const c = this.cell();
-    return c.totalMinutes !== undefined && (c.totalMinutes > 0 || (c.books && c.books.length > 0));
+    return c.fullWeekMinutes ?? c.totalMinutes ?? 0;
   });
 
-  onBookHover(event: MouseEvent, bookStat: BookStat) {
-    const start = this.formatService.formatTime(bookStat.firstStart);
-    const end = this.formatService.formatTime(bookStat.lastEnd);
-
-    const timeRange = `${start} - ${end}`;
-
-    const html = this.tooltipService.generateHtml(bookStat.book.title, bookStat.book.color, [
+  protected onBookHover(event: MouseEvent, bookStat: BookStat): void {
+    const timeRange = `${formatDate(bookStat.firstStart, 'time')} - ${formatDate(bookStat.lastEnd, 'time')}`;
+    this.tooltipService.show(event, bookStat.book.title, bookStat.book.color, [
       { label: 'Time', value: timeRange, type: 'text' },
       { label: 'Duration', value: bookStat.totalSeconds, type: 'duration' },
       { label: 'Pages', value: bookStat.totalPages, type: 'pages' }
     ]);
-
-    this.tooltipService.show(event, html);
   }
 
-  onBookLeave() {
+  protected onBookMove(event: MouseEvent): void {
+    this.tooltipService.move(event);
+  }
+
+  protected onBookLeave(): void {
     this.tooltipService.hide();
   }
 }

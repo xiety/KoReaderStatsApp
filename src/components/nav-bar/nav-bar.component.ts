@@ -1,22 +1,23 @@
-import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { AppStateService, AppTab } from '../../services/app-state.service';
+import { Component, inject } from '@angular/core';
+import { APP_TABS, AppTab } from '../../models/domain';
+import { AppStateService } from '../../services/app-state.service';
+import { IconComponent } from '../ui/icon.component';
 
 @Component({
   selector: 'app-nav-bar',
-  imports: [CommonModule],
+  imports: [IconComponent],
   templateUrl: './nav-bar.component.html',
-  styleUrls: ['./nav-bar.component.css'],
-  changeDetection: ChangeDetectionStrategy.OnPush
+  styleUrl: './nav-bar.component.css'
 })
 export class NavBarComponent {
-  state = inject(AppStateService);
+  protected readonly state = inject(AppStateService);
+  protected readonly tabs = APP_TABS;
 
-  onTabClick(tab: AppTab) {
+  protected onTabClick(tab: AppTab): void {
     this.state.setTab(tab);
   }
 
-  onReset() {
+  protected onReset(): void {
     this.state.setUploadModalVisibility(true);
   }
 }

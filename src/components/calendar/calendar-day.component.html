@@ -1,35 +1,38 @@
-@if (cell().type === 'empty') {
+@let c = cell();
+
+@if (c.type === 'empty') {
 <div class="cell-empty"></div>
 }
 
-@if (cell().type === 'day' || cell().type === 'padding-day') {
-<div class="day-cell" [class.padding-day]="cell().type === 'padding-day'" [class.has-data]="hasBooks()">
-
+@if (c.type === 'day' || c.type === 'padding-day') {
+<div class="day-cell" [class.padding-day]="c.type === 'padding-day'" [class.has-data]="hasBooks()">
   <div class="day-number">
-    <span class="day-num-val">{{ cell().dayNum }}</span>
+    <span class="day-num-val">{{ c.dayNum }}</span>
 
     <div class="day-meta-right">
       @if (hasBooks()) {
       <div class="cell-gauge-wrapper">
-        <app-gauge-bar [localRel]="(cell().localIntensity || 0) / 255" [globalRel]="(cell().intensity || 0) / 255"
-          [showGlobal]="state.showGlobalStats()" localLabel="Rel. to Best Day in Month"
-          globalLabel="Rel. to Best Day Ever"></app-gauge-bar>
+        <app-gauge-bar [localRel]="c.localIntensity" [globalRel]="c.intensity"
+          [showGlobal]="state.isAllTime()" localLabel="Rel. to Best Day in Month"
+          globalLabel="Rel. to Best Day Ever" />
       </div>
       }
       @if (shouldShowMinutes()) {
-      <span class="day-total-min">{{ (cell().totalMinutes || 0) * 60 | durationMin }}</span>
+      <span class="day-total-min">{{ c.totalMinutes ?? 0 | appFormat:'minutes' }}</span>
       }
     </div>
   </div>
 
   @if (hasBooks()) {
   <div class="book-list">
-    @for (stat of cell().books; track stat.book.id) {
+    @for (stat of c.books; track stat.book.id) {
     <div class="book-entry-wrapper">
-      <div class="book-entry" [style.background-color]="stat.book.color" (mouseenter)="onBookHover($event, stat)"
-        (mousemove)="onBookHover($event, stat)" (mouseleave)="onBookLeave()">
+      <div class="book-entry" [style.background-color]="stat.book.color"
+        (mouseenter)="onBookHover($event, stat)"
+        (mousemove)="onBookMove($event)"
+        (mouseleave)="onBookLeave()">
         <span class="book-title">{{ stat.book.title }}</span>
-        <span class="book-time">{{ stat.displayMinutes * 60 | durationMin }}</span>
+        <span class="book-time">{{ stat.displayMinutes | appFormat:'minutes' }}</span>
       </div>
     </div>
     }
@@ -38,36 +41,36 @@
 </div>
 }
 
-@if (cell().type === 'week-total') {
-<div class="week-total-cell" [class.is-split]="cell().fullWeekMinutes !== undefined"
-  [class.dim-stats]="(cell().fullWeekMinutes ?? cell().totalMinutes ?? 0) === 0">
+@if (c.type === 'week-total') {
+<div class="week-total-cell" [class.is-split]="c.fullWeekMinutes !== undefined"
+  [class.dim-stats]="weekMinutes() === 0">
 
-  @if ((cell().fullWeekMinutes ?? cell().totalMinutes ?? 0) > 0) {
+  @if (weekMinutes() > 0) {
   <div class="week-gauge-wrapper">
-    <app-gauge-bar [localRel]="(cell().localIntensity || 0) / 255" [globalRel]="(cell().intensity || 0) / 255"
-      [showGlobal]="state.showGlobalStats()" localLabel="Rel. to Best Week in Month"
-      globalLabel="Rel. to Best Week Ever"></app-gauge-bar>
+    <app-gauge-bar [localRel]="c.localIntensity" [globalRel]="c.intensity"
+      [showGlobal]="state.isAllTime()" localLabel="Rel. to Best Week in Month"
+      globalLabel="Rel. to Best Week Ever" />
   </div>
   }
 
-  @if (cell().fullWeekMinutes !== undefined) {
+  @if (c.fullWeekMinutes !== undefined) {
   <div class="split-week-data">
     <div class="sw-group">
-      <span class="sw-val">{{ (cell().fullWeekMinutes || 0) * 60 | durationMin }}</span>
-      <span class="sw-hr">{{ (cell().fullWeekMinutes || 0) * 60 | durationHour }}</span>
+      <span class="sw-val">{{ c.fullWeekMinutes | appFormat:'minutes' }}</span>
+      <span class="sw-hr">{{ c.fullWeekMinutes | appFormat:'minutes-hour' }}</span>
     </div>
 
     <div class="sw-divider"></div>
 
     <div class="sw-group sw-group-dim">
-      <span class="sw-val">{{ (cell().totalMinutes || 0) * 60 | durationMin }}</span>
-      <span class="sw-hr">{{ (cell().totalMinutes || 0) * 60 | durationHour }}</span>
+      <span class="sw-val">{{ c.totalMinutes ?? 0 | appFormat:'minutes' }}</span>
+      <span class="sw-hr">{{ c.totalMinutes ?? 0 | appFormat:'minutes-hour' }}</span>
     </div>
   </div>
   } @else {
   <div class="week-normal-group">
-    <span class="week-total-value">{{ (cell().totalMinutes || 0) * 60 | durationMin }}</span>
-    <span class="week-total-hours">{{ (cell().totalMinutes || 0) * 60 | durationHour }}</span>
+    <span class="week-total-value">{{ c.totalMinutes ?? 0 | appFormat:'minutes' }}</span>
+    <span class="week-total-hours">{{ c.totalMinutes ?? 0 | appFormat:'minutes-hour' }}</span>
   </div>
   }
 </div>

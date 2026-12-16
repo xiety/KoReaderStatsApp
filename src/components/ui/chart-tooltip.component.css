@@ -11,28 +11,25 @@
   backdrop-filter: blur(4px);
   border: 1px solid rgba(255, 255, 255, 0.15);
   transition: opacity 0.1s ease;
-
   max-width: 260px;
   white-space: normal;
   word-wrap: break-word;
-
   top: 0;
   left: 0;
 }
 
 .global-tooltip.hidden {
   opacity: 0;
-  pointer-events: none;
 }
 
-:host ::ng-deep .tt-header {
+.tt-header {
   margin-bottom: 6px;
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-:host ::ng-deep .tt-dot {
+.tt-dot {
   display: inline-block;
   width: 8px;
   height: 8px;
@@ -40,13 +37,13 @@
   flex-shrink: 0;
 }
 
-:host ::ng-deep .tt-title {
+.tt-title {
   font-weight: 700;
   font-size: 12px;
   line-height: 1.2;
 }
 
-:host ::ng-deep .tt-grid {
+.tt-grid {
   display: grid;
   grid-template-columns: max-content auto;
   column-gap: 16px;
@@ -55,22 +52,28 @@
   align-items: baseline;
 }
 
-:host ::ng-deep .tt-label {
-  color: #94a3b8;
+.tt-label {
+  color: var(--color-slate-400);
 }
 
-:host ::ng-deep .tt-val {
+.tt-val {
   font-weight: 600;
-  color: #f1f5f9;
+  color: var(--color-slate-100);
 }
 
-:host ::ng-deep .tt-empty-title {
+.tt-detail {
+  opacity: 0.7;
+  font-weight: 400;
+  margin-left: 2px;
+}
+
+.tt-empty-title {
   font-weight: 600;
   margin-bottom: 2px;
-  color: #94a3b8;
+  color: var(--color-slate-400);
 }
 
-:host ::ng-deep .tt-empty-sub {
+.tt-empty-sub {
   font-size: 11px;
-  color: #cbd5e1;
+  color: var(--color-slate-300);
 }

@@ -1,6 +1,11 @@
 <div class="app-container">
 
-  <app-nav-bar></app-nav-bar>
+  <div class="sticky-headers">
+    <app-nav-bar></app-nav-bar>
+    @if (state.showYearFilter()) {
+    <app-year-filter-bar></app-year-filter-bar>
+    }
+  </div>
 
   @if (state.hasData()) {
   <div class="content-wrapper">
@@ -11,6 +16,9 @@
     }
     @case ('stats') {
     <app-stats-view></app-stats-view>
+    }
+    @case ('charts') {
+    <app-charts-view></app-charts-view>
     }
     @case ('books') {
     <app-books-view></app-books-view>

@@ -1,3 +1,23 @@
-<div #tooltipRef class="global-tooltip" [class.hidden]="!tooltipService.state().visible" [style.left.px]="pos().x"
-     [style.top.px]="pos().y" [innerHTML]="safeContent()">
+@let state = tooltipService.state();
+<div #tooltipRef class="global-tooltip" [class.hidden]="!state.visible">
+  @if (state.empty) {
+  <div class="tt-empty-title">{{ state.title }}</div>
+  <div class="tt-empty-sub">No reading activity</div>
+  } @else {
+  <div class="tt-header">
+    <span class="tt-dot" [style.background-color]="state.color"></span>
+    <span class="tt-title">{{ state.title }}</span>
+  </div>
+  <div class="tt-grid">
+    @for (entry of state.entries; track entry.label) {
+    <span class="tt-label">{{ entry.label }}</span>
+    <span class="tt-val">
+      {{ entry.value }}
+      @if (entry.detail) {
+      <span class="tt-detail">{{ entry.detail }}</span>
+      }
+    </span>
+    }
+  </div>
+  }
 </div>

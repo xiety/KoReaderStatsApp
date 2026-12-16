@@ -1,50 +1,59 @@
-import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, afterRenderEffect, inject } from '@angular/core';
 import { AppStateService } from './services/app-state.service';
 import { DataService } from './services/data.service';
 import { FileUploadComponent } from './components/file-upload/file-upload.component';
 import { NavBarComponent } from './components/nav-bar/nav-bar.component';
+import { YearFilterBarComponent } from './components/year-filter-bar/year-filter-bar.component';
 import { StatsViewComponent } from './components/stats-view/stats-view.component';
 import { CalendarViewComponent } from './components/calendar/calendar-view.component';
 import { BooksViewComponent } from './components/books-view/books-view.component';
 import { ChartTooltipComponent } from './components/ui/chart-tooltip.component';
 import { TimelineViewComponent } from './components/timeline-view/timeline-view.component';
 import { HeatmapViewComponent } from './components/heatmap-view/heatmap-view.component';
+import { ChartsViewComponent } from './components/charts-view/charts-view.component';
 
 @Component({
   selector: 'app-root',
   imports: [
-    CommonModule,
     FileUploadComponent,
     NavBarComponent,
+    YearFilterBarComponent,
     StatsViewComponent,
     CalendarViewComponent,
     BooksViewComponent,
     ChartTooltipComponent,
     TimelineViewComponent,
-    HeatmapViewComponent
+    HeatmapViewComponent,
+    ChartsViewComponent
   ],
   templateUrl: './app.component.html',
-  styleUrls: ['./app.component.css'],
-  changeDetection: ChangeDetectionStrategy.OnPush
+  styleUrl: './app.component.css'
 })
 export class AppComponent implements OnInit {
-  state = inject(AppStateService);
-  private dataService = inject(DataService);
+  protected readonly state = inject(AppStateService);
+  private readonly dataService = inject(DataService);
 
-  ngOnInit() {
+  constructor() {
+    afterRenderEffect(() => {
+      if (this.state.scrollToTopRequest() > 0) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    });
+  }
+
+  ngOnInit(): void {
     this.dataService.loadInitialData();
   }
 
-  onFileSelected(file: File) {
+  protected onFileSelected(file: File): void {
     this.dataService.loadDataFromFile(file);
   }
 
-  onLoadExample() {
+  protected onLoadExample(): void {
     this.dataService.loadExampleData();
   }
 
-  onCloseUploadModal() {
+  protected onCloseUploadModal(): void {
     if (this.state.hasData()) {
       this.state.setUploadModalVisibility(false);
     }

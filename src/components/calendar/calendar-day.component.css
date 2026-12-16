@@ -110,6 +110,8 @@
   white-space: nowrap;
   overflow: hidden;
   border: 1px solid transparent;
+  cursor: default;
+  user-select: none;
 }
 
 .book-title {
@@ -174,10 +176,6 @@
   align-items: center;
   line-height: 1.1;
   width: 100%;
-}
-
-.sw-group-dim {
-  opacity: 1;
 }
 
 .sw-group-dim .sw-val {

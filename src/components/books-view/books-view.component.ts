@@ -1,21 +1,22 @@
-import { Component, inject, computed, ChangeDetectionStrategy } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, computed, inject } from '@angular/core';
 import { AppStateService } from '../../services/app-state.service';
 import { BookTableComponent } from '../book-table/book-table.component';
+import { AppFormatPipe } from '../../pipes/app-format.pipes';
+import { ScopeTagComponent } from '../ui/scope-tag.component';
 
 @Component({
   selector: 'app-books-view',
-  imports: [CommonModule, BookTableComponent],
+  imports: [BookTableComponent, ScopeTagComponent, AppFormatPipe],
   templateUrl: './books-view.component.html',
-  styleUrls: ['./books-view.component.css'],
-  changeDetection: ChangeDetectionStrategy.OnPush
+  styleUrl: './books-view.component.css'
 })
 export class BooksViewComponent {
-  state = inject(AppStateService);
+  protected readonly state = inject(AppStateService);
 
-  allBooks = computed(() => {
-    const s = this.state.aggregatedStats();
-    if (!s) return [];
-    return s.books;
-  });
+  protected readonly filteredStats = computed(() => this.state.filteredAggregatedStats());
+  protected readonly yearRecap = computed(() => this.state.yearRecap());
+  protected readonly displayedBooks = computed(() => this.filteredStats()?.books ?? []);
+  protected readonly scopeLabel = this.state.scopeLabel;
+  protected readonly finishedBooksCount = computed(() => this.yearRecap()?.booksRead ?? this.filteredStats()?.totalBooks ?? 0);
+  protected readonly notFinishedBooksCount = computed(() => this.yearRecap()?.booksNotFinished ?? 0);
 }

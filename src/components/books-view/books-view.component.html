@@ -1,5 +1,27 @@
 <div class="view-container">
+  @if (filteredStats(); as stats) {
+  <div class="books-summary-strip">
+    <div class="summary-left">
+      <span class="summary-title">Books Read</span>
+      <app-scope-tag [label]="scopeLabel()" />
+    </div>
+    <div class="summary-metrics">
+      <span class="summary-metric">
+        Books: <strong>{{ finishedBooksCount() }}</strong>@if (notFinishedBooksCount() > 0) {, not finished: <strong>{{ notFinishedBooksCount() }}</strong>}
+      </span>
+      <span class="summary-sep">·</span>
+      <span class="summary-metric"><strong>{{ stats.totalSeconds | appFormat:'seconds-hour' }}</strong> read</span>
+      <span class="summary-sep">·</span>
+      <span class="summary-metric"><strong>{{ stats.totalPages | appFormat:'pages' }}</strong></span>
+    </div>
+  </div>
+  }
+
   <div class="table-wrapper">
-    <app-book-table [books]="allBooks()"></app-book-table>
+    @if (displayedBooks().length > 0) {
+    <app-book-table [books]="displayedBooks()" />
+    } @else {
+    <p class="empty-msg">No books recorded in {{ scopeLabel() }}.</p>
+    }
   </div>
 </div>

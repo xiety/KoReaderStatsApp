@@ -1,0 +1,75 @@
+@let r = recap();
+<section class="recap-section">
+  <div class="recap-header">
+    <div class="recap-title-group">
+      <span class="recap-eyebrow">
+        {{ r.isAllTime ? 'All-Time Summary' : 'Year in Review' }}
+      </span>
+      <h2 class="recap-title">
+        {{ r.isAllTime ? 'All-Time Reading Recap' : r.year + ' Reading Recap' }}
+      </h2>
+      <p class="recap-subtitle">
+        @if (r.isAllTime) {
+        Years tracked: {{ r.yearsTracked }}
+        @if (r.firstDate && r.lastDate) {
+        · {{ r.firstDate | appDate }} – {{ r.lastDate | appDate }}
+        }
+        } @else if (r.hasPrevYearData) {
+        Compared against {{ r.prevYear }}
+        } @else {
+        No reading data recorded in {{ r.prevYear }}
+        }
+      </p>
+    </div>
+
+    <div class="recap-status-pill">
+      <span class="status-dot"></span>
+      <span>{{ r.activeDays }} / {{ r.totalDaysInPeriod }} days active ({{ activeRateLabel() }})</span>
+    </div>
+  </div>
+
+  <div class="recap-kpi-grid">
+    @for (card of recapKpiCards(); track card.label) {
+    <div class="kpi-card">
+      <div class="kpi-label">{{ card.label }}</div>
+      <div class="kpi-value">
+        <span>{{ card.value }}</span>
+        @if (card.secondaryValue) {
+        <span class="kpi-value-secondary">{{ card.secondaryValue }}</span>
+        }
+      </div>
+      <div class="kpi-sub">{{ card.sub }}</div>
+      @if (card.badge; as badge) {
+      <app-delta-badge [badge]="badge" />
+      }
+    </div>
+    }
+  </div>
+
+  <div class="highlights-strip">
+    @for (tile of highlightTiles(); track tile.id) {
+      @if (tile.clickDate; as targetDate) {
+      <button type="button" class="highlight-tile clickable" (click)="onDateClick(targetDate)"
+        [attr.title]="tile.title ?? null">
+        <span class="highlight-label">{{ tile.label }}</span>
+        <span class="highlight-value">{{ tile.value }}</span>
+        <span class="highlight-meta">{{ tile.meta }}</span>
+        @if (tile.badge; as badge) {
+        <app-delta-badge [badge]="badge" />
+        }
+      </button>
+      } @else {
+      <div class="highlight-tile">
+        <span class="highlight-label">{{ tile.label }}</span>
+        <span class="highlight-value top-book-title" [attr.title]="tile.bookTitle ?? null">
+          @if (tile.bookColor) {
+          <span class="book-dot" [style.background-color]="tile.bookColor"></span>
+          }
+          <span class="book-name">{{ tile.value }}</span>
+        </span>
+        <span class="highlight-meta">{{ tile.meta }}</span>
+      </div>
+      }
+    }
+  </div>
+</section>
