@@ -1,12 +1,11 @@
+
 import { bootstrapApplication } from '@angular/platform-browser';
-import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { provideBrowserGlobalErrorListeners } from '@angular/core';
 import { AppComponent } from './app.component';
 
-const appConfig: ApplicationConfig = {
+bootstrapApplication(AppComponent, {
   providers: [
     provideBrowserGlobalErrorListeners()
   ]
-};
+}).catch(err => console.error(err));
 
-bootstrapApplication(AppComponent, appConfig)
-  .catch((err) => console.error(err));

@@ -26,7 +26,7 @@ export class DatabaseService {
     this.isReady.set(false);
 
     try {
-      const wasmPath = (typeof SQL_WASM_PATH !== 'undefined') ? SQL_WASM_PATH : 'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.13.0/';
+      const wasmPath = (typeof SQL_WASM_PATH !== 'undefined') ? SQL_WASM_PATH : 'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.17.0/';
       const SQL = await initSqlJs({ locateFile: (file: string) => `${wasmPath}${file}` });
 
       const buffer = await userDbFile.arrayBuffer();
